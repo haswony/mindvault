@@ -1,0 +1,45 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: mindvault_pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mindvault
+      POSTGRES_PASSWORD: mindvault
+      POSTGRES_DB: mindvault
+    ports:
+      - "5432:5432"
+    volumes:
+      - mindvault_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mindvault"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  bot:
+    build: .
+    container_name: mindvault_bot
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["node", "src/index.js"]
+
+  admin:
+    build: .
+    container_name: mindvault_admin
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["node", "src/admin/server.js"]
+
+volumes:
+  mindvault_pgdata:
